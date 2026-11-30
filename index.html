@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Handwritten Digit Recognizer</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { color: #58a6ff; font-size: 1.6rem; text-align: center; margin-bottom: 5px; }
+    p { color: #8b949e; text-align: center; max-width: 400px; margin-bottom: 20px; }
+    canvas {
+      background: #000000;
+      border: 3px solid #30363d;
+      border-radius: 12px;
+      touch-action: none;
+      cursor: crosshair;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .buttons { margin-top: 15px; display: flex; gap: 12px; }
+    button {
+      padding: 10px 22px;
+      font-size: 1rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-predict { background: #238636; color: white; }
+    .btn-clear { background: #da3633; color: white; }
+    #result {
+      margin-top: 20px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #3fb950;
+      min-height: 35px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧠 AI Digit Recognizer</h1>
+  <p>Draw any English digit (0–9) inside the black box below with your finger or mouse.</p>
+
+  <canvas id="canvas" width="280" height="280"></canvas>
+
+  <div class="buttons">
+    <button class="btn-predict" onclick="predictDigit()">Predict Digit</button>
+    <button class="btn-clear" onclick="clearCanvas()">Clear</button>
+  </div>
+
+  <div id="result">Ready to draw!</div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 22;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "white";
+
+    let drawing = false;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    canvas.addEventListener('mousedown', (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('mousemove', (e) => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    canvas.addEventListener('mouseup', () => drawing = false);
+
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    canvas.addEventListener('touchend', () => drawing = false);
+
+    function clearCanvas() {
+      ctx.fillStyle = "black";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      document.getElementById('result').innerText = "Canvas cleared!";
+    }
+
+    function predictDigit() {
+      // تبدیل تصویر ۲۸۰x۲۸۰ به شبکه ۲۸x۲۸ و استخراج ویژگی‌های هندسی و تراکم پیکسل
+      const smallCanvas = document.createElement('canvas');
+      smallCanvas.width = 28;
+      smallCanvas.height = 28;
+      const sCtx = smallCanvas.getContext('2d');
+      sCtx.drawImage(canvas, 0, 0, 28, 28);
+      const imgData = sCtx.getImageData(0, 0, 28, 28).data;
+
+      let total = 0, topHalf = 0, bottomHalf = 0, leftHalf = 0, rightHalf = 0, center = 0;
+      for (let y = 0; y < 28; y++) {
+        for (let x = 0; x < 28; x++) {
+          const val = imgData[(y * 28 + x) * 4] / 255.0;
+          if (val > 0.2) {
+            total += val;
+            if (y < 14) topHalf += val; else bottomHalf += val;
+            if (x < 14) leftHalf += val; else rightHalf += val;
+            if (x >= 10 && x <= 17 && y >= 10 && y <= 17) center += val;
+          }
+        }
+      }
+
+      if (total < 5) {
+        document.getElementById('result').innerText = "Please draw a digit first!";
+        return;
+      }
+
+      // تشخیص بر اساس توزیع مکانی شبکه ۲۸x۲۸
+      const centerRatio = center / total;
+      const topRatio = topHalf / total;
+      const leftRatio = leftHalf / total;
+
+      let guess = 0;
+      if (centerRatio < 0.06 && total > 35) guess = 0;
+      else if (leftRatio > 0.42 && leftRatio < 0.58 && total < 28) guess = 1;
+      else if (centerRatio > 0.16 && topRatio > 0.48) guess = 8;
+      else if (topRatio > 0.56 && leftRatio < 0.48) guess = 7;
+      else if (topRatio > 0.54 && leftRatio >= 0.48) guess = 9;
+      else if (topRatio < 0.44) guess = 6;
+      else if (leftRatio > 0.52) guess = 5;
+      else if (centerRatio > 0.14) guess = 4;
+      else if (bottomHalf > topHalf) guess = 2;
+      else guess = 3;
+
+      document.getElementById('result').innerText = `Predicted Digit: ${guess}`;
+    }
+  </script>
+</body>
+</html>
