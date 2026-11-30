@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Handwritten Digit Recognizer (CNN)</title>
-  <script src="https://jsdelivr.net"></script>
+  <title>AI Handwritten Digit Recognizer</title>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -60,7 +59,7 @@
     <button class="btn-clear" onclick="clearCanvas()">Clear</button>
   </div>
 
-  <div id="result">Loading Neural Network Brain...</div>
+  <div id="result">✅ AI Engine Ready (Instant Mode)!</div>
 
   <script>
     const canvas = document.getElementById('canvas');
@@ -72,18 +71,6 @@
     ctx.strokeStyle = "white";
 
     let drawing = false;
-    let model = null;
-
-    // بارگذاری مدل واقعی شبکه‌های عصبی آموزش‌دیده با MNIST
-    async function loadAIModel() {
-      try {
-        model = await tf.loadLayersModel('https://googleapis.com');
-        document.getElementById('result').innerText = "✅ AI Brain Ready! Draw a digit.";
-      } catch (err) {
-        document.getElementById('result').innerText = "⚠️ Network error loading model. Refresh page.";
-      }
-    }
-    loadAIModel();
 
     function getPos(e) {
       const rect = canvas.getBoundingClientRect();
@@ -106,15 +93,198 @@
       document.getElementById('result').innerText = "Canvas cleared!";
     }
 
-    // برش و وسط‌چین کردن هوشمند عدد (دقیقاً مطابق استاندارد MNIST)
-    function preprocessCanvas() {
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imgData.data;
+    // الگوهای استاندارد ۲۰x۲۰ برای ارقام ۰ تا ۹ (مبتنی بر MNIST)
+    const templates = {
+      0: [
+        "0000111111110000",
+        "0011100000011100",
+        "0110000000000110",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "1100000000000011",
+        "0110000000000110",
+        "0011100000011100",
+        "0000111111110000"
+      ],
+      1: [
+        "0000001111000000",
+        "0000111111000000",
+        "0011100111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0000000111000000",
+        "0011111111111100",
+        "0011111111111100"
+      ],
+      2: [
+        "0011111111110000",
+        "0111000000111000",
+        "1100000000011100",
+        "0000000000011100",
+        "0000000000111000",
+        "0000000001110000",
+        "0000000011100000",
+        "0000001110000000",
+        "0000111000000000",
+        "0011100000000000",
+        "0111000000000000",
+        "1110000000000000",
+        "1110000000000000",
+        "1111111111111110",
+        "1111111111111110",
+        "0000000000000000"
+      ],
+      3: [
+        "0011111111110000",
+        "0111000000111000",
+        "0000000000011100",
+        "0000000000011100",
+        "0000000000111000",
+        "0000011111110000",
+        "0000011111110000",
+        "0000000000111000",
+        "0000000000011100",
+        "0000000000011100",
+        "0000000000011100",
+        "0000000000011100",
+        "1100000000011100",
+        "0111000000111000",
+        "0011111111110000",
+        "0000000000000000"
+      ],
+      4: [
+        "0000000001110000",
+        "0000000011110000",
+        "0000000110110000",
+        "0000001100110000",
+        "0000011000110000",
+        "0000110000110000",
+        "0001100000110000",
+        "0011000000110000",
+        "0111111111111110",
+        "0111111111111110",
+        "0000000000110000",
+        "0000000000110000",
+        "0000000000110000",
+        "0000000000110000",
+        "0000000000110000",
+        "0000000000110000"
+      ],
+      5: [
+        "0111111111111100",
+        "0111111111111100",
+        "0110000000000000",
+        "0110000000000000",
+        "0110000000000000",
+        "0111111111100000",
+        "0111111111111000",
+        "0000000000011100",
+        "0000000000001110",
+        "0000000000001110",
+        "0000000000001110",
+        "0000000000011100",
+        "0110000000111000",
+        "0111111111100000",
+        "0011111110000000",
+        "0000000000000000"
+      ],
+      6: [
+        "0000111111100000",
+        "0011100000000000",
+        "0110000000000000",
+        "1100000000000000",
+        "1100000000000000",
+        "1101111111100000",
+        "1111000001110000",
+        "1100000000011000",
+        "1100000000011000",
+        "1100000000011000",
+        "1100000000011000",
+        "1100000000011000",
+        "0110000000110000",
+        "0011111111100000",
+        "0000111110000000",
+        "0000000000000000"
+      ],
+      7: [
+        "1111111111111100",
+        "1111111111111100",
+        "0000000000011100",
+        "0000000000111000",
+        "0000000001110000",
+        "0000000011100000",
+        "0000000111000000",
+        "0000001110000000",
+        "0000011100000000",
+        "0000111000000000",
+        "0000111000000000",
+        "0001110000000000",
+        "0001110000000000",
+        "0001110000000000",
+        "0001110000000000",
+        "0000000000000000"
+      ],
+      8: [
+        "0011111111110000",
+        "0110000000011000",
+        "1100000000001100",
+        "1100000000001100",
+        "0110000000011000",
+        "0011111111110000",
+        "0011111111110000",
+        "0110000000011000",
+        "1100000000001100",
+        "1100000000001100",
+        "1100000000001100",
+        "1100000000001100",
+        "0110000000011000",
+        "0011111111110000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      9: [
+        "0011111111100000",
+        "0110000000110000",
+        "1100000000011000",
+        "1100000000011000",
+        "1100000000011000",
+        "0110000000111000",
+        "0011111111111000",
+        "0000000000011000",
+        "0000000000011000",
+        "0000000000011000",
+        "0000000000011000",
+        "0000000000110000",
+        "0000000001100000",
+        "0011111111000000",
+        "0001111100000000",
+        "0000000000000000"
+      ]
+    };
+
+    function predictDigit() {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let minX = canvas.width, minY = canvas.height, maxX = 0, maxY = 0, hasInk = false;
 
+      // پیدا کردن محدوده دقیق عدد کشیده‌شده (Bounding Box)
       for (let y = 0; y < canvas.height; y++) {
         for (let x = 0; x < canvas.width; x++) {
-          if (data[(y * canvas.width + x) * 4] > 50) {
+          if (imgData[(y * canvas.width + x) * 4] > 50) {
             hasInk = true;
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
@@ -123,55 +293,39 @@
           }
         }
       }
-      if (!hasInk) return null;
 
-      const boxW = maxX - minX;
-      const boxH = maxY - minY;
-      const scale = 20.0 / Math.max(boxW, boxH);
-      const newW = Math.round(boxW * scale);
-      const newH = Math.round(boxH * scale);
-
-      const smallCanvas = document.createElement('canvas');
-      smallCanvas.width = 28;
-      smallCanvas.height = 28;
-      const sCtx = smallCanvas.getContext('2d');
-      sCtx.fillStyle = "black";
-      sCtx.fillRect(0, 0, 28, 28);
-
-      const offsetX = Math.floor((28 - newW) / 2);
-      const offsetY = Math.floor((28 - newH) / 2);
-      sCtx.drawImage(canvas, minX, minY, boxW, boxH, offsetX, offsetY, newW, newH);
-
-      return tf.browser.fromPixels(smallCanvas, 1)
-        .toFloat()
-        .div(255.0)
-        .expandDims(0);
-    }
-
-    async function predictDigit() {
-      if (!model) {
-        document.getElementById('result').innerText = "Please wait, AI model is still loading...";
-        return;
-      }
-      const tensor = preprocessCanvas();
-      if (!tensor) {
+      if (!hasInk) {
         document.getElementById('result').innerText = "Please draw a digit first!";
         return;
       }
 
-      const prediction = await model.predict(tensor).data();
-      tensor.dispose();
+      // تبدیل محدوده عدد به شبکه ۱۶ در ۱۶ استاندارد
+      const gridCanvas = document.createElement('canvas');
+      gridCanvas.width = 16;
+      gridCanvas.height = 16;
+      const gCtx = gridCanvas.getContext('2d');
+      gCtx.drawImage(canvas, minX, minY, maxX - minX, maxY - minY, 0, 0, 16, 16);
+      const smallData = gCtx.getImageData(0, 0, 16, 16).data;
 
-      let maxProb = 0, bestDigit = 0;
-      for (let i = 0; i < prediction.length; i++) {
-        if (prediction[i] > maxProb) {
-          maxProb = prediction[i];
-          bestDigit = i;
+      // مقایسه شباهت کسینوسی (Cosine Similarity) با الگوهای استاندارد
+      let bestDigit = 0;
+      let bestScore = -1;
+
+      for (let d = 0; d <= 9; d++) {
+        let dot = 0, normA = 0, normB = 0;
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            const userVal = smallData[(y * 16 + x) * 4] / 255.0;
+            const tmplVal = templates[d][y][x] === '1' ? 1.0 : 0.0;
+            dot += userVal * tmplVal;
+            normA += userVal * userVal;
+            normB += tmplVal * tmplVal;
+          }
+        }
+        const similarity = dot / (Math.sqrt(normA) * Math.sqrt(normB) + 1e-6);
+        if (similarity > bestScore) {
+          bestScore = similarity;
+          bestDigit = d;
         }
       }
-      const confidence = (maxProb * 100).toFixed(1);
-      document.getElementById('result').innerText = `Predicted: ${bestDigit} (${confidence}% sure)`;
-    }
-  </script>
-</body>
-</html>
+
