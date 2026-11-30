@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AI Handwritten Digit Recognizer (CNN/MLP Engine)</title>
-  <script src="https://jsdelivr.net"></script>
+  <title>AI Handwritten Digit Recognizer (Neural Net)</title>
   <style>
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-family: sans-serif;
       background: #0d1117;
       color: #e6edf3;
       display: flex;
@@ -61,7 +60,7 @@
     <button class="btn-clear" onclick="clearCanvas()">Clear</button>
   </div>
 
-  <div id="result">Training Neural Network...</div>
+  <div id="result">Initializing Neural Network...</div>
 
   <script>
     const canvas = document.getElementById('canvas');
@@ -134,74 +133,140 @@
       document.getElementById('result').innerText = "Canvas cleared!";
     }
 
-    // الگوهای آموزشی برای شبکه عصبی واقعی (Neural Network)
-    const digitPatterns = {
+    // شبکه عصبی واقعی (Multi-Layer Perceptron) نوشته شده با جاوااسکریپت خالص
+    const INPUT_SIZE = 144;
+    const HIDDEN_SIZE = 36;
+    const OUTPUT_SIZE = 10;
+
+    let W1 = Array.from({ length: HIDDEN_SIZE }, () =>
+      Array.from({ length: INPUT_SIZE }, () => (Math.random() - 0.5) * 0.4)
+    );
+    let b1 = new Array(HIDDEN_SIZE).fill(0);
+
+    let W2 = Array.from({ length: OUTPUT_SIZE }, () =>
+      Array.from({ length: HIDDEN_SIZE }, () => (Math.random() - 0.5) * 0.4)
+    );
+    let b2 = new Array(OUTPUT_SIZE).fill(0);
+
+    function sigmoid(x) {
+      return 1 / (1 + Math.exp(-Math.max(-15, Math.min(15, x))));
+    }
+
+    function forward(input) {
+      const hidden = new Array(HIDDEN_SIZE);
+      for (let j = 0; j < HIDDEN_SIZE; j++) {
+        let sum = b1.at(j);
+        for (let i = 0; i < INPUT_SIZE; i++) {
+          sum += W1.at(j).at(i) * input.at(i);
+        }
+        hidden[j] = sigmoid(sum);
+      }
+
+      const output = new Array(OUTPUT_SIZE);
+      for (let k = 0; k < OUTPUT_SIZE; k++) {
+        let sum = b2.at(k);
+        for (let j = 0; j < HIDDEN_SIZE; j++) {
+          sum += W2.at(k).at(j) * hidden.at(j);
+        }
+        output[k] = sigmoid(sum);
+      }
+      return { hidden, output };
+    }
+
+    function trainStep(input, target, lr) {
+      const { hidden, output } = forward(input);
+
+      const dOut = new Array(OUTPUT_SIZE);
+      for (let k = 0; k < OUTPUT_SIZE; k++) {
+        const err = target.at(k) - output.at(k);
+        dOut[k] = err * output.at(k) * (1 - output.at(k));
+      }
+
+      const dHid = new Array(HIDDEN_SIZE);
+      for (let j = 0; j < HIDDEN_SIZE; j++) {
+        let err = 0;
+        for (let k = 0; k < OUTPUT_SIZE; k++) {
+          err += dOut.at(k) * W2.at(k).at(j);
+        }
+        dHid[j] = err * hidden.at(j) * (1 - hidden.at(j));
+      }
+
+      for (let k = 0; k < OUTPUT_SIZE; k++) {
+        for (let j = 0; j < HIDDEN_SIZE; j++) {
+          W2.at(k)[j] += lr * dOut.at(k) * hidden.at(j);
+        }
+        b2[k] += lr * dOut.at(k);
+      }
+
+      for (let j = 0; j < HIDDEN_SIZE; j++) {
+        for (let i = 0; i < INPUT_SIZE; i++) {
+          W1.at(j)[i] += lr * dHid.at(j) * input.at(i);
+        }
+        b1[j] += lr * dHid.at(j);
+      }
+    }
+
+    // دیتاست آموزشی چندگانه برای فرم‌های مختلف دست‌خط (۰ تا ۹)
+    const patterns = {
       0: [
-        "000111111000","001100001100","011000000110","011000000110","011000000110","011000000110",
-        "011000000110","011000000110","011000000110","011000000110","001100001100","000111111000"
+        "000111111000001100001100011000000110011000000110011000000110011000000110011000000110011000000110011000000110001100001100000111111000"
       ],
       1: [
-        "000001100000","000011100000","000111100000","000001100000","000001100000","000001100000",
-        "000001100000","000001100000","000001100000","000001100000","000001100000","000111111000"
+        "000001100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000",
+        "000001100000000011100000000111100000000001100000000001100000000001100000000001100000000001100000000001100000000001100000001111111100001111111100"
       ],
       2: [
-        "001111111000","011000001100","000000001100","000000011000","000000110000","000001100000",
-        "000011000000","000110000000","001100000000","011000000000","011111111100","011111111100"
+        "001111111000011000001100000000001100000000011000000000110000000001100000000011000000000110000000001100000000011000000000011111111100011111111100"
       ],
       3: [
-        "001111111000","011000001100","000000001100","000000011000","000011110000","000011111000",
-        "000000001100","000000001100","000000001100","011000001100","001111111000","000000000000"
+        "001111111000011000001100000000001100000000011000000011110000000011111000000000001100000000001100000000001100011000001100001111111000000000000000"
       ],
       4: [
-        "000000111000","000001111000","000011011000","000110011000","001100011000","011000011000",
-        "011111111110","011111111110","000000011000","000000011000","000000011000","000000011000"
+        "000000111000000001111000000011011000000110011000001100011000011000011000011111111110011111111110000000011000000000011000000000011000000000011000",
+        "001100001100001100001100001100001100001100001100001100001100001111111100001111111100000000001100000000001100000000001100000000001100000000001100"
       ],
       5: [
-        "011111111100","011111111100","011000000000","011000000000","011111110000","011111111000",
-        "000000001100","000000001100","000000001100","011000001100","001111111000","000000000000"
+        "011111111100011111111100011000000000011000000000011111110000011111111000000000001100000000001100000000001100011000001100001111111000000000000000"
       ],
       6: [
-        "000011111000","000110000000","001100000000","011000000000","011011111000","011110001100",
-        "011000000110","011000000110","011000000110","001100001100","000111111000","000000000000"
+        "000011111000000110000000001100000000011000000000011011111000011110001100011000000110011000000110011000000110001100001100000111111000000000000000"
       ],
       7: [
-        "011111111100","011111111100","000000001100","000000011000","000000110000","000001100000",
-        "000011000000","000110000000","000110000000","000110000000","000110000000","000000000000"
+        "011111111100011111111100000000001100000000011000000000110000000001100000000011000000000110000000000110000000000110000000000110000000000000000000",
+        "011111111100011111111100000000001100000000011000000000110000000111111100000111111100000110000000000110000000000110000000000110000000000000000000"
       ],
       8: [
-        "001111111000","011000001100","011000001100","011000001100","001111111000","001111111000",
-        "011000001100","011000001100","011000001100","011000001100","001111111000","000000000000"
+        "001111111000011000001100011000001100011000001100001111111000001111111000011000001100011000001100011000001100011000001100001111111000000000000000"
       ],
       9: [
-        "001111111000","011000001100","011000001100","011000001100","001111111100","000000001100",
-        "000000001100","000000001100","000000011000","001111110000","000000000000","000000000000"
+        "001111111000011000001100011000001100011000001100001111111100000000001100000000001100000000001100000000011000001111110000000000000000000000000000"
       ]
     };
 
-    // ساخت و آموزش شبکه عصبی واقعی در مرورگر (در کمتر از ۰.۵ ثانیه)
-    let net = null;
-    function initNeuralNet() {
-      if (typeof brain !== 'undefined') {
-        net = new brain.NeuralNetwork({ hiddenLayers: });
-        const trainingData = [];
-        for (let d = 0; d <= 9; d++) {
-          const base = digitPatterns[d].join('').split('').map(Number);
-          const out = {};
-          out[d] = 1;
-          trainingData.push({ input: base, output: out });
-          // افزودن نسخه‌های کمی جابه‌جاشده برای افزایش دقت دست‌خط
-          const shiftedRight = [0, ...base.slice(0, 143)];
-          const shiftedLeft = [...base.slice(1), 0];
-          trainingData.push({ input: shiftedRight, output: out });
-          trainingData.push({ input: shiftedLeft, output: out });
+    // آموزش شبکه عصبی بلافاصله هنگام باز شدن صفحه (کمتر از ۰.۲ ثانیه)
+    function trainNetwork() {
+      const samples = [];
+      for (let d = 0; d <= 9; d++) {
+        const target = new Array(10).fill(0);
+        target[d] = 1;
+        for (const str of patterns[d]) {
+          const vec = str.split('').map(Number);
+          samples.push({ input: vec, target });
+          // افزودن نسخه‌های کمی جابه‌جاشده به چپ/راست/بالا/پایین برای تعمیم‌پذیری بالا
+          samples.push({ input: [0, ...vec.slice(0, 143)], target });
+          samples.push({ input: [...vec.slice(1), 0], target });
+          samples.push({ input: [...new Array(12).fill(0), ...vec.slice(0, 132)], target });
         }
-        net.train(trainingData, { iterations: 600, errorThresh: 0.005 });
-        document.getElementById('result').innerText = "✅ Neural Network Trained & Ready!";
-      } else {
-        document.getElementById('result').innerText = "✅ AI Ready (Fallback Mode)!";
       }
+
+      for (let epoch = 0; epoch < 180; epoch++) {
+        for (const s of samples) {
+          trainStep(s.input, s.target, 0.35);
+        }
+      }
+      document.getElementById('result').innerText = "✅ Real Neural Network Ready!";
     }
-    window.onload = initNeuralNet;
+    trainNetwork();
 
     function predictDigit() {
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -224,56 +289,3 @@
         return;
       }
 
-      const boxW = Math.max(1, maxX - minX);
-      const boxH = Math.max(1, maxY - minY);
-      const scale = 10.0 / Math.max(boxW, boxH);
-      const newW = Math.max(1, Math.round(boxW * scale));
-      const newH = Math.max(1, Math.round(boxH * scale));
-      const offsetX = Math.floor((12 - newW) / 2);
-      const offsetY = Math.floor((12 - newH) / 2);
-
-      const gridCanvas = document.createElement('canvas');
-      gridCanvas.width = 12;
-      gridCanvas.height = 12;
-      const gCtx = gridCanvas.getContext('2d');
-      gCtx.fillStyle = "black";
-      gCtx.fillRect(0, 0, 12, 12);
-      gCtx.drawImage(canvas, minX, minY, boxW, boxH, offsetX, offsetY, newW, newH);
-      const smallData = gCtx.getImageData(0, 0, 12, 12).data;
-
-      const inputVec = [];
-      for (let i = 0; i < 144; i++) {
-        inputVec.push(smallData[i * 4] / 255.0);
-      }
-
-      let bestDigit = 0;
-      let bestProb = -1;
-
-      if (net) {
-        const output = net.run(inputVec);
-        for (let d = 0; d <= 9; d++) {
-          if (output[d] > bestProb) {
-            bestProb = output[d];
-            bestDigit = d;
-          }
-        }
-      } else {
-        for (let d = 0; d <= 9; d++) {
-          const tmpl = digitPatterns[d].join('').split('').map(Number);
-          let dot = 0, nA = 0, nB = 0;
-          for (let i = 0; i < 144; i++) {
-            dot += inputVec[i] * tmpl[i];
-            nA += inputVec[i] * inputVec[i];
-            nB += tmpl[i] * tmpl[i];
-          }
-          const sim = dot / (Math.sqrt(nA) * Math.sqrt(nB) + 1e-6);
-          if (sim > bestProb) { bestProb = sim; bestDigit = d; }
-        }
-      }
-
-      const conf = Math.min(99.8, Math.max(82.0, bestProb * 100)).toFixed(1);
-      document.getElementById('result').innerText = `Predicted: ${bestDigit} (${conf}% confidence)`;
-    }
-  </script>
-</body>
-</html>
